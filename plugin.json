@@ -2,7 +2,7 @@
   "name": "GF-plugin-mkai",
   "displayName": "智能对话（官方版）",
   "author": "三个句号 / 官方版改编",
-  "version": "1.6.0-gf.3",
+  "version": "1.6.0-gf.4",
   "entry": "index.mjs",
   "icon": "assets/chajian.png",
   "description": "QQ 官方机器人 AI 聊天：群 @ / 群全量 / 单聊，多厂商 OpenAI 兼容接口、多轮上下文、识图、Markdown 回复与网页后台。"

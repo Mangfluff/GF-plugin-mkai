@@ -1,0 +1,10 @@
+{
+  "name": "GF-plugin-mkai",
+  "plugin": "智能对话（官方版）",
+  "version": "1.6.0-gf.1",
+  "type": "module",
+  "main": "index.mjs",
+  "description": "智能对话 · QQ 官方机器人版（OpenAI 兼容接口）",
+  "author": "三个句号 / 官方版改编",
+  "license": "MIT"
+}

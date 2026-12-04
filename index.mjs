@@ -17,7 +17,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const PLUGIN_ID = 'GF-plugin-mkai'
+const PLUGIN_VERSION = '1.6.0-gf.4'
 const ROUTE_PREFIX = '/smartchat'
+const MAX_LOG_LINES = 300
 const GROUP_MESSAGE_TYPES = ['GROUP_AT_MESSAGE_CREATE', 'GROUP_MESSAGE_CREATE']
 const C2C_MESSAGE_TYPE = 'C2C_MESSAGE_CREATE'
 const DEDUP_TTL_MS = 10 * 60 * 1000
@@ -61,6 +63,7 @@ let dataDir = ''
 let configFile = ''
 let savedFingerprint = ''
 
+const logLines = [] // 最近日志（网页后台展示）
 const contexts = new Map() // chatId -> [{ role, content }]
 const lastReplyAt = new Map() // chatId -> timestamp
 const dedup = new Map() // msg_idx/id -> timestamp
@@ -70,6 +73,7 @@ let contextsDirty = false
 let saveTimer = null
 let botProfile = { id: '', name: '' }
 let pluginConfigUI = []
+let startedAt = Date.now()
 
 // ============================================================
 // 基础工具
@@ -83,6 +87,9 @@ function log(level, ...args) {
   if (typeof fn === 'function') fn.call(logger, line)
   else if (level === 'error') console.error(line)
   else console.log(line)
+
+  logLines.push({ time: Date.now(), level, text: line })
+  if (logLines.length > MAX_LOG_LINES) logLines.splice(0, logLines.length - MAX_LOG_LINES)
 }
 
 function safeJson(v) {
@@ -676,6 +683,7 @@ async function plugin_onmessage(ctx, event) {
 // ============================================================
 async function plugin_init(ctx) {
   logger = ctx?.logger || console
+  startedAt = Date.now()
   dataDir = String(ctx?.dataPath || '').trim() || path.join(process.cwd(), 'data', PLUGIN_ID)
   if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true })
   configFile = String(ctx?.configPath || '').trim() || path.join(dataDir, 'config.json')
@@ -841,12 +849,14 @@ function registerWebui(ctx) {
       code: 0,
       data: {
         enabled: config.enabled,
+        version: PLUGIN_VERSION,
         model: config.model,
         base_url: config.base_url,
         api_key_set: Boolean(config.api_key),
         trigger_mode: config.trigger_mode,
         chats: contexts.size,
         messages: totalMessages(),
+        uptime_sec: Math.max(0, Math.round((Date.now() - startedAt) / 1000)),
         bot: { ...botProfile },
       },
     })
@@ -855,6 +865,18 @@ function registerWebui(ctx) {
   post('/reset', (_req, res) => {
     contexts.clear()
     scheduleSaveContexts()
+    res.json({ code: 0 })
+  })
+
+  get('/logs', (req, res) => {
+    let limit = Number(req && req.query && req.query.limit)
+    if (!Number.isFinite(limit) || limit <= 0) limit = 200
+    limit = Math.min(MAX_LOG_LINES, Math.round(limit))
+    res.json({ code: 0, data: { lines: logLines.slice(-limit) } })
+  })
+
+  post('/logs/clear', (_req, res) => {
+    logLines.length = 0
     res.json({ code: 0 })
   })
 

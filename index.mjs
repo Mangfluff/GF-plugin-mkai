@@ -17,9 +17,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const PLUGIN_ID = 'GF-plugin-mkai'
-const PLUGIN_VERSION = '1.6.0-gf.4'
+const PLUGIN_VERSION = '1.6.0-gf.5'
 const ROUTE_PREFIX = '/smartchat'
 const MAX_LOG_LINES = 300
+const VOICE_API_URL = 'https://api.pearapi.ai/api/dub/'
+const VOICE_HARD_CHAR_CAP = 150
+const VOICE_HTTP_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+  Accept: '*/*',
+  'Accept-Language': 'zh-CN,zh;q=0.9',
+  Referer: 'https://api.pearapi.ai/',
+}
 const GROUP_MESSAGE_TYPES = ['GROUP_AT_MESSAGE_CREATE', 'GROUP_MESSAGE_CREATE']
 const C2C_MESSAGE_TYPE = 'C2C_MESSAGE_CREATE'
 const DEDUP_TTL_MS = 10 * 60 * 1000
@@ -52,6 +60,11 @@ const DEFAULT_CONFIG = {
   typing_indicator: false, // 仅单聊可用；会占用一次被动回复次数
   cooldown_sec: 3,
   max_reply_chars: 1200,
+  quote_reply: true, // 回复时引用触发消息（message_reference）
+  voice_enabled: true, // /语音 指令
+  voice_key: '', // PearAPI Key；为空时只能发送音频 URL
+  voice_dub: '病娇少女',
+  voice_format: 'ogg', // ogg / mp3
 }
 
 // ============================================================
@@ -127,6 +140,11 @@ function normalizeConfig(raw) {
   out.image_enabled = src.image_enabled !== false
   out.markdown = src.markdown === true
   out.typing_indicator = src.typing_indicator === true
+  out.quote_reply = src.quote_reply !== false
+  out.voice_enabled = src.voice_enabled !== false
+  out.voice_key = String(out.voice_key || '').trim()
+  out.voice_dub = String(out.voice_dub || '').trim() || '病娇少女'
+  out.voice_format = out.voice_format === 'mp3' ? 'mp3' : 'ogg'
   return out
 }
 
@@ -233,6 +251,12 @@ function stripAtMarkers(value) {
     .replace(/\u200b/g, '')
     .replace(/[ \t]+/g, ' ')
     .trim()
+}
+
+function commandArgument(raw, names) {
+  const pattern = '^(?:#|\\/)?(?:' + names.join('|') + ')(?:\\s+([\\s\\S]*))?$'
+  const m = String(raw || '').match(new RegExp(pattern, 'i'))
+  return m ? String(m[1] || '').trim() : null
 }
 
 function readExt(event, key) {
@@ -481,6 +505,88 @@ async function sendOfficial(ctx, event, payload) {
   return ctx.actions.call(`/v2/users/${openid}/messages`, payload)
 }
 
+function quoteMessageId(event) {
+  if (!config.quote_reply) return ''
+  return readExt(event, 'msg_idx')
+}
+
+function isHttpUrl(value) {
+  try {
+    const u = new URL(String(value || '').trim())
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+async function uploadMedia(ctx, event, fileType, url) {
+  const payload = { file_type: fileType, url }
+  if (event?.group_openid) {
+    return ctx.actions.call(`/v2/groups/${event.group_openid}/files`, payload)
+  }
+  const openid = authorOpenid(event)
+  if (!openid) throw new Error('无法确定单聊目标 openid')
+  return ctx.actions.call(`/v2/users/${openid}/files`, payload)
+}
+
+async function sendMedia(ctx, event, fileType, url, label) {
+  log('info', `上传${label} type=${fileType} url=${String(url).slice(0, 140)}`)
+  const uploaded = await uploadMedia(ctx, event, fileType, url)
+  const fileInfo = uploaded?.file_info || uploaded?.data?.file_info
+  if (!fileInfo) throw new Error(`上传${label}失败：返回缺少 file_info`)
+
+  const payload = {
+    msg_type: 7,
+    media: { file_info: fileInfo },
+    msg_id: event.id,
+    msg_seq: nextSeq(event.id),
+  }
+  if (event?.group_openid) payload.content = ''
+  const ref = quoteMessageId(event)
+  if (ref) payload.message_reference = { message_id: ref }
+  await sendOfficial(ctx, event, payload)
+  log('info', `${label}已发送 type=${fileType}`)
+}
+
+function sanitizeVoiceText(raw) {
+  return String(raw || '')
+    .replace(/\[CQ:[^\]]*\]/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/[*_`~#>|]+/g, ' ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+async function synthesizeVoice(text) {
+  const key = String(config.voice_key || '').trim()
+  if (!key) throw new Error('未配置语音 Key：请在后台填写 voice_key，或发送 /语音 <音频URL>')
+  const clean = sanitizeVoiceText(text).slice(0, VOICE_HARD_CHAR_CAP)
+  if (!clean) throw new Error('语音文本为空')
+
+  const query = new URLSearchParams({
+    text: clean,
+    dub: config.voice_dub || '病娇少女',
+    key,
+    type: config.voice_format === 'mp3' ? 'mp3' : 'ogg',
+  })
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 60000)
+  try {
+    const resp = await fetch(`${VOICE_API_URL}?${query}`, { headers: VOICE_HTTP_HEADERS, signal: controller.signal })
+    const body = await resp.text()
+    let data = null
+    try { data = JSON.parse(body) } catch {}
+    const audio = String(data?.audiopath || '').trim() ||
+      (body.match(/https?:\/\/\S+?\.(?:ogg|mp3|wav|silk|flac)(?:\?\S*)?/i) || [])[0] || ''
+    if (!audio) throw new Error('语音合成失败：' + String(data?.msg || body).slice(0, 100))
+    return audio
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function sendTyping(ctx, event) {
   if (!config.typing_indicator) return
   if (event?.group_openid) return // 官方仅单聊支持“正在输入”
@@ -548,11 +654,17 @@ async function replyText(ctx, event, text) {
   if (!config.markdown) chunks = chunks.map(plainify).filter(Boolean)
   if (!chunks.length) return
 
+  let first = true
   for (const chunk of chunks) {
     const seq = nextSeq(event.id)
     const payload = config.markdown
       ? { msg_type: 2, markdown: { content: chunk }, msg_id: event.id, msg_seq: seq }
       : { content: chunk, msg_type: 0, msg_id: event.id, msg_seq: seq }
+    if (first) {
+      const ref = quoteMessageId(event)
+      if (ref) payload.message_reference = { message_id: ref }
+      first = false
+    }
     await sendOfficial(ctx, event, payload)
   }
 }
@@ -561,6 +673,8 @@ function helpText() {
   return [
     '智能对话（官方版）可用指令：',
     '· 直接 @我 或私聊我聊天',
+    '· /语音 <文本|音频URL>：发送语音（文本需配置 voice_key）',
+    '· /文件 <URL>：发送文件（群文件 / 单聊文件）',
     '· #重置 / 重置对话：清空当前会话上下文',
     '· #帮助 / help：显示本说明',
     '',
@@ -618,6 +732,49 @@ async function handleMessage(ctx, event) {
   const inbound = collectInbound(event)
   const text = inbound.text
   const rawCommand = stripAtMarkers(event?.content).trim()
+
+  const voiceArg = commandArgument(rawCommand, ['语音', 'voice'])
+  if (voiceArg !== null) {
+    lastReplyAt.set(chatId, now)
+    if (!config.voice_enabled) {
+      await replyText(ctx, event, '语音指令已在后台关闭。')
+      return
+    }
+    if (!voiceArg) {
+      await replyText(ctx, event, '用法：/语音 <文本> 或 /语音 <音频URL>')
+      return
+    }
+    try {
+      const audioUrl = isHttpUrl(voiceArg) ? voiceArg : await synthesizeVoice(voiceArg)
+      await sendMedia(ctx, event, 3, audioUrl, '语音')
+    } catch (e) {
+      const msg = e?.message || String(e)
+      log('error', '语音发送失败：', msg)
+      await replyText(ctx, event, `语音发送失败：${msg.slice(0, 120)}`)
+    }
+    return
+  }
+
+  const fileArg = commandArgument(rawCommand, ['文件', 'file'])
+  if (fileArg !== null) {
+    lastReplyAt.set(chatId, now)
+    if (!fileArg) {
+      await replyText(ctx, event, '用法：/文件 <文件直链 URL>')
+      return
+    }
+    if (!isHttpUrl(fileArg)) {
+      await replyText(ctx, event, '文件需要是 http(s) 直链，例如 /文件 https://example.com/a.pdf')
+      return
+    }
+    try {
+      await sendMedia(ctx, event, 4, fileArg, '文件')
+    } catch (e) {
+      const msg = e?.message || String(e)
+      log('error', '文件发送失败：', msg)
+      await replyText(ctx, event, `文件发送失败：${msg.slice(0, 120)}`)
+    }
+    return
+  }
 
   if (/^(?:#|\/)?(?:重置对话|重置|reset|清空对话)$/i.test(rawCommand)) {
     contexts.set(chatId, [])
@@ -746,6 +903,14 @@ function buildConfigUI(ctx) {
       C.text('group_list', '群列表', '', '填 group_openid，多个用逗号分隔'),
       C.boolean('image_enabled', '识别图片', true, '把图片作为多模态输入交给模型（需模型支持视觉）'),
       C.boolean('markdown', 'Markdown 回复', false, '开启后用官方 Markdown 消息发送'),
+      C.boolean('quote_reply', '引用回复', true, '回复时引用触发消息（message_reference）'),
+      C.boolean('voice_enabled', '启用语音指令', true, '支持 /语音 <文本|音频URL>'),
+      C.text('voice_key', '语音合成 Key', '', 'PearAPI Key；留空时只能发送音频直链'),
+      C.text('voice_dub', '语音音色', DEFAULT_CONFIG.voice_dub, 'PearAPI 音色名称，例如 病娇少女'),
+      C.select('voice_format', '语音格式', [
+        { label: 'ogg', value: 'ogg' },
+        { label: 'mp3', value: 'mp3' },
+      ], DEFAULT_CONFIG.voice_format, '官方富媒体支持 silk / wav / mp3 / flac'),
       C.number('context_rounds', '上下文轮数', DEFAULT_CONFIG.context_rounds, '保留最近多少轮对话'),
       C.number('temperature', 'Temperature', DEFAULT_CONFIG.temperature, '0 - 2'),
       C.number('max_tokens', '最大回复 Token', DEFAULT_CONFIG.max_tokens, '64 - 8192'),
@@ -771,7 +936,11 @@ async function plugin_set_config(ctx, next) {
 // 网页后台
 // ============================================================
 function publicConfig() {
-  return { ...config, api_key: config.api_key ? '******' : '' }
+  return {
+    ...config,
+    api_key: config.api_key ? '******' : '',
+    voice_key: config.voice_key ? '******' : '',
+  }
 }
 
 function totalMessages() {
@@ -835,6 +1004,7 @@ function registerWebui(ctx) {
       const next = { ...body }
       // 前端未修改 Key 时会回传掩码；空字符串表示用户主动清空
       if (next.api_key === '******') delete next.api_key
+      if (next.voice_key === '******') delete next.voice_key
       config = normalizeConfig({ ...config, ...next })
       saveConfig(true)
       log('info', '网页后台保存配置')

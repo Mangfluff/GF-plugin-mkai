@@ -430,6 +430,46 @@
                 <input type="number" id="max_reply_chars" min="200" max="5000" step="100">
                 <div class="mk-hint">超长自动分段，受被动回复次数限制</div>
               </div>
+              <div class="mk-field">
+                <div class="mk-label">引用回复</div>
+                <div class="mk-row">
+                  <div><div class="mk-label" style="margin:0">引用触发消息</div><div class="mk-hint">通过 message_reference 钉住被回复的消息</div></div>
+                  <label class="mk-switch"><input type="checkbox" id="quote_reply"><span class="slider"></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">语音与文件</div><div class="mk-card__desc">官方富媒体发送：语音、群文件 / 单聊文件</div></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-row">
+                <div><div class="mk-label">启用语音指令</div><div class="mk-hint">关闭后 /语音 指令不可用</div></div>
+                <label class="mk-switch"><input type="checkbox" id="voice_enabled"><span class="slider"></span></label>
+              </div>
+            </div>
+            <div class="mk-grid">
+              <div class="mk-field">
+                <div class="mk-label">语音合成 Key <span class="tag">voice_key</span></div>
+                <input type="password" id="voice_key" placeholder="留空则只能发送音频直链" autocomplete="off">
+                <div class="mk-hint">兼容 PearAPI；显示 <code>******</code> 表示已保存，清空并保存可删除</div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">语音音色</div>
+                <input type="text" id="voice_dub" placeholder="病娇少女" autocomplete="off">
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">语音格式</div>
+                <select id="voice_format">
+                  <option value="ogg">ogg</option>
+                  <option value="mp3">mp3</option>
+                </select>
+                <div class="mk-hint">官方富媒体支持 silk / wav / mp3 / flac</div>
+              </div>
+            </div>
+            <div class="mk-hint">
+              指令：<code>/语音 &lt;文本|音频URL&gt;</code>、<code>/文件 &lt;文件直链URL&gt;</code>。文本转语音需要填写 Key；直接发音频 URL 不需要 Key。
             </div>
           </div>
         </section>
@@ -690,6 +730,11 @@
     $('image_enabled').checked = cfg.image_enabled !== false
     $('markdown').checked = cfg.markdown === true
     $('typing_indicator').checked = cfg.typing_indicator === true
+    $('quote_reply').checked = cfg.quote_reply !== false
+    $('voice_enabled').checked = cfg.voice_enabled !== false
+    $('voice_key').value = cfg.voice_key || ''
+    $('voice_dub').value = cfg.voice_dub || ''
+    $('voice_format').value = cfg.voice_format || 'ogg'
     state.dirty = false
     $('saveBtn').textContent = '保存配置'
   }
@@ -713,7 +758,12 @@
       c2c_enabled: $('c2c_enabled').checked,
       image_enabled: $('image_enabled').checked,
       markdown: $('markdown').checked,
-      typing_indicator: $('typing_indicator').checked
+      typing_indicator: $('typing_indicator').checked,
+      quote_reply: $('quote_reply').checked,
+      voice_enabled: $('voice_enabled').checked,
+      voice_key: $('voice_key').value.trim(),
+      voice_dub: $('voice_dub').value.trim(),
+      voice_format: $('voice_format').value
     }
   }
 
@@ -913,7 +963,8 @@
     var cfgIds = [
       'enabled', 'base_url', 'api_key', 'model', 'temperature', 'max_tokens', 'timeout_sec',
       'trigger_mode', 'markdown', 'c2c_enabled', 'image_enabled', 'typing_indicator',
-      'context_rounds', 'cooldown_sec', 'max_reply_chars', 'system_prompt', 'group_mode', 'group_list'
+      'context_rounds', 'cooldown_sec', 'max_reply_chars', 'system_prompt', 'group_mode', 'group_list',
+      'quote_reply', 'voice_enabled', 'voice_key', 'voice_dub', 'voice_format'
     ]
     cfgIds.forEach(function (id) {
       var el = $(id)

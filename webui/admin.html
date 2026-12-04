@@ -255,14 +255,19 @@
 
   function resolveApiBase() {
     var pid = window.__KAKAKE_PLUGIN_ID__ || null
-    var account = ''
+    // 账号型插件：宿主会注入账号键（官方机器人 = AppID），接口路径必须带上它
+    var account = window.__KAKAKE_PLUGIN_ACCOUNT__ || ''
+    if (!account) {
+      try { account = (window.parent && window.parent.__KAKAKE_PLUGIN_ACCOUNT__) || '' } catch (e) {}
+    }
     var segs = location.pathname.split('/').filter(Boolean)
     var i = segs.indexOf('plugin')
     if (i >= 0) {
       if (!pid) pid = segs[i + 1] || ''
-      if (segs[i + 2] && segs[i + 2] !== 'page') account = segs[i + 2]
+      if (!account && segs[i + 2] && segs[i + 2] !== 'page') account = segs[i + 2]
     }
     if (!pid) throw new Error('无法识别插件 ID，请从控制台插件页打开后台')
+    if (account === 'local') account = ''
     return '/api/Plugin/ext/' + pid + (account ? '/' + account : '')
   }
 

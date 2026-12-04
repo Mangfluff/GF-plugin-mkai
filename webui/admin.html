@@ -3,259 +3,541 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>智能对话（官方版）· 后台</title>
+<title>智能对话 · 独立 AI 控制台</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
   :root {
-    --bg: #0e1320; --card: #171f30; --card2: #1f2940; --line: #2b3750;
-    --text: #e8eefb; --muted: #8ea3c4; --accent: #4f8cff; --accent2: #34d399;
-    --danger: #f87171; --warn: #fbbf24;
+    --mk-bg: #080d14;
+    --mk-bg-2: #0b1220;
+    --mk-panel: rgba(21, 31, 46, .78);
+    --mk-panel-2: rgba(27, 40, 58, .62);
+    --mk-line: rgba(116, 158, 178, .14);
+    --mk-line-strong: rgba(45, 212, 191, .28);
+    --mk-text: #e7f3f2;
+    --mk-muted: #8ba4ae;
+    --mk-brand-100: #ccfbf1;
+    --mk-brand-300: #5eead4;
+    --mk-brand-400: #2dd4bf;
+    --mk-brand-500: #14b8a6;
+    --mk-brand-600: #0d9488;
+    --mk-brand-700: #0f766e;
+    --mk-info: #38bdf8;
+    --mk-warn: #fbbf24;
+    --mk-danger: #f87171;
+    --mk-success: #34d399;
+    --mk-radius-lg: 18px;
+    --mk-radius-xl: 24px;
+    --mk-shadow: 0 18px 48px rgba(0, 0, 0, .34);
   }
-  body { background: var(--bg); color: var(--text); min-height: 100vh; }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 16px 60px; }
-  header.top { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
-  header.top .logo { width: 46px; height: 46px; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg,#4f8cff,#34d399); display:flex; align-items:center; justify-content:center; font-size:22px; }
-  header.top .logo img { width:100%; height:100%; object-fit:cover; }
-  header.top h1 { font-size: 20px; }
-  header.top .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
-  .banner { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px; color: var(--muted); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .banner .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
-  .banner .dot.on { background: var(--accent2); box-shadow:0 0 8px var(--accent2); }
-  .banner b { color: var(--text); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
-  .card h2 { font-size: 15px; padding: 14px 18px; border-bottom: 1px solid var(--line); display:flex; align-items:center; gap:8px; }
-  .card .body { padding: 12px 18px 18px; }
-  .field { display:flex; flex-direction:column; gap:6px; padding: 10px 0; border-bottom: 1px solid rgba(43,55,80,.45); }
-  .field:last-child { border-bottom: none; }
-  .field .label { font-size: 13px; color: var(--text); display:flex; align-items:center; gap:6px; }
-  .field .hint { font-size: 12px; color: var(--muted); line-height:1.5; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  select, input[type=text], input[type=password], input[type=number], textarea {
-    background: var(--card2); border:1px solid var(--line); color: var(--text);
-    border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%; outline: none;
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--mk-text);
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(20, 184, 166, .16), transparent 60%),
+      radial-gradient(760px 480px at 96% 4%, rgba(56, 189, 248, .10), transparent 62%),
+      linear-gradient(180deg, var(--mk-bg-2), var(--mk-bg) 60%);
+    min-height: 100vh;
+    overflow: hidden;
   }
-  textarea { min-height: 120px; resize: vertical; line-height:1.6; }
-  select:focus, input:focus, textarea:focus { border-color: var(--accent); }
-  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
-  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex:none; }
-  .switch input { opacity:0; width:0; height:0; }
-  .slider { position:absolute; cursor:pointer; inset:0; background:#33405c; border-radius:24px; transition:.2s; }
-  .slider:before { content:""; position:absolute; height:18px; width:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
-  .switch input:checked + .slider { background: var(--accent); }
-  .switch input:checked + .slider:before { transform: translateX(20px); }
-  .btn { background: var(--accent); color:#fff; border:none; border-radius:10px; padding:10px 18px; font-size:14px; cursor:pointer; font-weight:600; transition:.15s; }
-  .btn:hover { filter:brightness(1.1); }
-  .btn:disabled { opacity:.5; cursor:not-allowed; }
-  .btn.ghost { background: transparent; border:1px solid var(--line); color: var(--text); }
-  .btn.danger { background: transparent; border:1px solid var(--danger); color: var(--danger); }
-  .actions { display:flex; gap:10px; margin-top: 6px; flex-wrap: wrap; }
-  .tag { display:inline-block; background: rgba(79,140,255,.15); color:var(--accent); border:1px solid rgba(79,140,255,.5); border-radius:20px; padding:2px 10px; font-size:11px; }
-  .toast { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:#0d1524; border:1px solid var(--line); padding:10px 18px; border-radius:10px; font-size:13px; opacity:0; transition:.25s; z-index:99; pointer-events:none; }
-  .toast.show { opacity:1; }
-  .toast.ok { border-color: var(--accent2); color: var(--accent2); }
-  .toast.err { border-color: var(--danger); color: var(--danger); }
-  .loading { text-align:center; padding:60px 0; color: var(--muted); font-size:14px; }
-  .loading .spinner { width:32px; height:32px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; margin:0 auto 14px; animation:spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  code { background: var(--card2); padding: 1px 5px; border-radius:4px; font-size:12px; }
-  pre.result { background:#0b1120; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:13px; white-space:pre-wrap; word-break:break-word; min-height:44px; color:var(--text); margin-top:10px; }
+  .mkai-admin { min-height: 100vh; }
+  .mk-console {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 14px;
+    height: 100vh;
+    padding: 14px;
+  }
+  /* ---------------- 侧边栏 ---------------- */
+  .mk-console__aside {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px 12px;
+    border-radius: var(--mk-radius-xl);
+    background: linear-gradient(180deg, rgba(24, 38, 52, .92), rgba(10, 17, 27, .94));
+    border: 1px solid var(--mk-line);
+    box-shadow: var(--mk-shadow);
+  }
+  .mk-brand { display: flex; align-items: center; gap: 11px; padding: 4px 10px 18px; }
+  .mk-brand__glyph {
+    width: 40px; height: 40px; flex: none; border-radius: 13px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--mk-brand-600), var(--mk-brand-300));
+    color: #04221d; font-size: 22px; font-weight: 800;
+    box-shadow: 0 8px 20px rgba(20, 184, 166, .28);
+  }
+  .mk-brand__text { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+  .mk-brand__name { font-size: 16px; font-weight: 700; letter-spacing: .5px; }
+  .mk-brand__sub { font-size: 11px; color: var(--mk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mk-nav { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+  .mk-nav::-webkit-scrollbar { width: 4px; }
+  .mk-nav::-webkit-scrollbar-thumb { background: rgba(45, 212, 191, .18); border-radius: 4px; }
+  .mk-nav__group {
+    font-size: 10px; letter-spacing: .16em; color: var(--mk-muted);
+    padding: 14px 12px 6px; text-transform: uppercase;
+  }
+  .mk-nav__item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 9px 12px;
+    border: 1px solid transparent; border-radius: 12px;
+    background: transparent; color: #b7cbd1;
+    font-size: 13px; text-align: left; cursor: pointer;
+    transition: background .18s, color .18s, border-color .18s;
+  }
+  .mk-nav__item:hover { background: rgba(45, 212, 191, .07); color: #fff; }
+  .mk-nav__item.is-active {
+    background: linear-gradient(90deg, rgba(20, 184, 166, .24), rgba(20, 184, 166, .05));
+    border-color: var(--mk-line-strong);
+    color: #eafffb;
+  }
+  .mk-nav__dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(139, 164, 174, .5); flex: none; }
+  .mk-nav__item.is-active .mk-nav__dot { background: var(--mk-brand-300); box-shadow: 0 0 10px var(--mk-brand-300); }
+  .mk-side-foot { margin-top: 12px; padding: 12px 10px 4px; border-top: 1px solid var(--mk-line); }
+  .mk-conn { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mk-muted); }
+  .mk-conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mk-muted); flex: none; }
+  .mk-conn .dot.on { background: var(--mk-success); box-shadow: 0 0 10px var(--mk-success); }
+  .mk-conn .dot.off { background: var(--mk-danger); box-shadow: 0 0 8px rgba(248, 113, 113, .5); }
+  .mk-ver { margin-top: 7px; font-size: 11px; color: #5e7782; }
+  /* ---------------- 主区域 ---------------- */
+  .mk-main {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    border-radius: var(--mk-radius-xl);
+    background: rgba(12, 19, 30, .62);
+    border: 1px solid var(--mk-line);
+    box-shadow: var(--mk-shadow);
+    overflow: hidden;
+    backdrop-filter: blur(16px);
+  }
+  .mk-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--mk-line);
+    background: rgba(9, 15, 24, .55);
+  }
+  .mk-topbar h1 { font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+  .mk-topbar .sub { margin-top: 4px; font-size: 12px; color: var(--mk-muted); }
+  .mk-top-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+  .mk-chip {
+    padding: 5px 11px; border-radius: 999px; font-size: 11px;
+    color: #b9d6d3; background: rgba(45, 212, 191, .08);
+    border: 1px solid rgba(45, 212, 191, .18); white-space: nowrap;
+  }
+  .mk-content { flex: 1; overflow: auto; padding: 18px 22px 44px; }
+  .mk-content::-webkit-scrollbar { width: 8px; }
+  .mk-content::-webkit-scrollbar-thumb { background: rgba(45, 212, 191, .16); border-radius: 8px; }
+  .mk-view[hidden] { display: none; }
+  /* ---------------- 卡片 ---------------- */
+  .mk-card {
+    background: linear-gradient(180deg, rgba(26, 38, 55, .72), rgba(16, 25, 38, .62));
+    border: 1px solid var(--mk-line);
+    border-radius: var(--mk-radius-lg);
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .mk-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .mk-card__title { font-size: 14px; font-weight: 700; }
+  .mk-card__desc { margin-top: 3px; font-size: 12px; color: var(--mk-muted); }
+  .mk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .mk-field { padding: 11px 0; border-bottom: 1px solid rgba(116, 158, 178, .08); }
+  .mk-field:last-child { border-bottom: 0; }
+  .mk-label { display: flex; align-items: center; gap: 7px; font-size: 13px; margin-bottom: 7px; }
+  .mk-label .tag { font-size: 10px; color: var(--mk-brand-300); border: 1px solid rgba(45, 212, 191, .3); border-radius: 999px; padding: 1px 7px; }
+  .mk-hint { margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--mk-muted); }
+  .mk-hint code, .mk-doc code { background: rgba(45, 212, 191, .1); color: #a7f3e7; border-radius: 5px; padding: 1px 5px; font-size: 11px; }
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    width: 100%; padding: 9px 11px;
+    border-radius: 10px; border: 1px solid var(--mk-line);
+    background: rgba(9, 16, 26, .72);
+    color: var(--mk-text); font-size: 13px; outline: none;
+    transition: border-color .16s, box-shadow .16s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(45, 212, 191, .55);
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, .1);
+  }
+  textarea { resize: vertical; min-height: 132px; line-height: 1.65; }
+  select option { background: #0b1420; }
+  .mk-inline { display: flex; gap: 8px; align-items: center; }
+  .mk-inline > input { flex: 1; }
+  .mk-switch { position: relative; width: 46px; height: 25px; flex: none; }
+  .mk-switch input { opacity: 0; width: 0; height: 0; }
+  .mk-switch .slider { position: absolute; inset: 0; border-radius: 999px; background: #2a3b50; cursor: pointer; transition: .2s; }
+  .mk-switch .slider::before {
+    content: ""; position: absolute; width: 19px; height: 19px; left: 3px; top: 3px;
+    border-radius: 50%; background: #fff; transition: .2s;
+  }
+  .mk-switch input:checked + .slider { background: linear-gradient(135deg, var(--mk-brand-500), var(--mk-brand-600)); }
+  .mk-switch input:checked + .slider::before { transform: translateX(21px); }
+  .mk-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  /* ---------------- 按钮 ---------------- */
+  .mk-btn {
+    border: 0; border-radius: 11px; padding: 9px 16px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(135deg, var(--mk-brand-400), var(--mk-brand-600));
+    color: #03201c; transition: filter .15s, transform .15s;
+    white-space: nowrap;
+  }
+  .mk-btn:hover { filter: brightness(1.08); }
+  .mk-btn:active { transform: translateY(1px); }
+  .mk-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .mk-btn.ghost { background: rgba(45, 212, 191, .08); border: 1px solid rgba(45, 212, 191, .26); color: #bdf6ec; }
+  .mk-btn.danger { background: rgba(248, 113, 113, .1); border: 1px solid rgba(248, 113, 113, .34); color: #fecaca; }
+  .mk-btn.sm { padding: 6px 11px; font-size: 12px; border-radius: 9px; }
+  .mk-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; }
+  /* ---------------- 概览 ---------------- */
+  .mk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .mk-stat {
+    padding: 14px 16px; border-radius: 16px;
+    background: linear-gradient(180deg, rgba(28, 43, 60, .72), rgba(15, 24, 37, .6));
+    border: 1px solid var(--mk-line);
+  }
+  .mk-stat .k { font-size: 11px; color: var(--mk-muted); letter-spacing: .04em; }
+  .mk-stat .v { margin-top: 7px; font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mk-stat .v.small { font-size: 15px; }
+  .mk-stat .v.ok { color: var(--mk-success); }
+  .mk-stat .v.off { color: var(--mk-danger); }
+  .mk-info { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .mk-info-row { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid rgba(116, 158, 178, .08); font-size: 12px; }
+  .mk-info-row:last-child { border-bottom: 0; }
+  .mk-info-row .k { color: var(--mk-muted); }
+  .mk-info-row .v { text-align: right; word-break: break-all; }
+  /* ---------------- 测试 / 日志 ---------------- */
+  .mk-result {
+    margin-top: 12px; padding: 12px 14px; min-height: 54px;
+    border-radius: 12px; border: 1px solid var(--mk-line);
+    background: rgba(7, 13, 21, .8);
+    font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+  }
+  .mk-log-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .mk-log-toolbar label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mk-muted); cursor: pointer; }
+  .mk-log-list {
+    height: calc(100vh - 330px); min-height: 260px; overflow: auto;
+    padding: 12px 14px; border-radius: 12px;
+    background: rgba(6, 11, 18, .88); border: 1px solid var(--mk-line);
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; line-height: 1.75;
+  }
+  .log-line { white-space: pre-wrap; word-break: break-word; padding: 1px 0; color: #c6d9de; }
+  .log-time { color: #5f7b86; margin-right: 8px; }
+  .log-level { display: inline-block; width: 46px; font-weight: 700; }
+  .log-level.error { color: var(--mk-danger); }
+  .log-level.warn { color: var(--mk-warn); }
+  .log-level.info { color: var(--mk-brand-300); }
+  .log-level.debug { color: #7c93a8; }
+  .log-empty { color: #5f7b86; }
+  /* ---------------- 加载 / 提示 ---------------- */
+  .mk-loading { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6, 10, 16, .78); z-index: 90; }
+  .mk-spinner { width: 34px; height: 34px; border: 3px solid rgba(45, 212, 191, .16); border-top-color: var(--mk-brand-400); border-radius: 50%; animation: mk-spin 1s linear infinite; margin: 0 auto 14px; }
+  @keyframes mk-spin { to { transform: rotate(360deg); } }
+  .mk-loading p { color: var(--mk-muted); font-size: 13px; }
+  .mk-toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px);
+    padding: 10px 18px; border-radius: 11px; font-size: 13px;
+    background: #0b1521; border: 1px solid var(--mk-line); color: var(--mk-text);
+    opacity: 0; pointer-events: none; transition: .22s; z-index: 100;
+  }
+  .mk-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .mk-toast.ok { border-color: rgba(52, 211, 153, .45); color: #a7f3d0; }
+  .mk-toast.err { border-color: rgba(248, 113, 113, .45); color: #fecaca; }
+  /* ---------------- 响应式 ---------------- */
+  @media (max-width: 960px) {
+    .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    .mk-console { grid-template-columns: 1fr; height: auto; padding: 10px; }
+    .mk-console__aside { border-radius: 18px; }
+    .mk-nav { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+    .mk-nav__group { display: none; }
+    .mk-nav__item { width: auto; white-space: nowrap; padding: 8px 12px; }
+    .mk-side-foot { display: none; }
+    .mk-main { min-height: 72vh; }
+    .mk-grid, .mk-info { grid-template-columns: 1fr; }
+    .mk-topbar { flex-direction: column; align-items: flex-start; }
+    .mk-top-actions { justify-content: flex-start; }
+    .mk-log-list { height: 50vh; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="logo">🤖</div>
-    <div>
-      <h1>智能对话（官方版）</h1>
-      <div class="sub" id="subinfo">正在连接宿主…</div>
-    </div>
-  </header>
-
-  <div class="banner">
-    <span class="dot" id="statusDot"></span>
-    <span id="statusText">未连接</span>
-    <span id="statusExtra"></span>
-  </div>
-
-  <div id="loader" class="loading"><div class="spinner"></div>正在加载配置…</div>
-
-  <div id="app" style="display:none">
-    <div class="card">
-      <h2>🔌 启用与模型</h2>
-      <div class="body">
-        <div class="field">
-          <div class="row">
-            <div>
-              <div class="label">启用智能对话</div>
-              <div class="hint">关闭后不响应任何消息</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="enabled"><span class="slider"></span></label>
-          </div>
-        </div>
-        <div class="field">
-          <div class="label">接口地址（base_url）</div>
-          <input type="text" id="base_url" placeholder="https://api.deepseek.com/v1">
-          <div class="hint">OpenAI 兼容接口；填到 <code>/v1</code> 即可，插件会自动补 <code>/chat/completions</code></div>
-        </div>
-        <div class="field">
-          <div class="label">API Key</div>
-          <input type="password" id="api_key" placeholder="sk-...">
-          <div class="hint">留空并保存可清空；显示 ****** 表示已保存</div>
-        </div>
-        <div class="grid2">
-          <div class="field">
-            <div class="label">模型名</div>
-            <input type="text" id="model" placeholder="deepseek-chat">
-          </div>
-          <div class="field">
-            <div class="label">超时（秒）</div>
-            <input type="number" id="timeout_sec" min="10" max="600" step="1">
-          </div>
-          <div class="field">
-            <div class="label">Temperature</div>
-            <input type="number" id="temperature" min="0" max="2" step="0.1">
-          </div>
-          <div class="field">
-            <div class="label">最大回复 Token</div>
-            <input type="number" id="max_tokens" min="64" max="8192" step="64">
-          </div>
-        </div>
+<div class="mkai-admin">
+  <div class="mk-console">
+    <aside class="mk-console__aside">
+      <div class="mk-brand">
+        <span class="mk-brand__glyph" aria-hidden="true">◇</span>
+        <span class="mk-brand__text">
+          <span class="mk-brand__name">智能对话</span>
+          <span class="mk-brand__sub">独立 AI 控制台 · 官方版</span>
+        </span>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>💬 对话行为</h2>
-      <div class="body">
-        <div class="field">
-          <div class="label">群聊触发方式</div>
-          <select id="trigger_mode">
-            <option value="at">仅 @ 机器人</option>
-            <option value="all">所有消息（需机器人开启“接收所有消息”）</option>
-          </select>
-        </div>
-        <div class="field">
-          <div class="row">
-            <div>
-              <div class="label">启用单聊</div>
-              <div class="hint">是否响应 QQ 单聊消息</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="c2c_enabled"><span class="slider"></span></label>
-          </div>
-        </div>
-        <div class="field">
-          <div class="row">
-            <div>
-              <div class="label">Markdown 回复</div>
-              <div class="hint">用官方 Markdown 消息发送；关闭时会自动转成纯文本</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="markdown"><span class="slider"></span></label>
-          </div>
-        </div>
-        <div class="field">
-          <div class="row">
-            <div>
-              <div class="label">识别图片</div>
-              <div class="hint">把图片交给多模态模型（需要模型支持视觉）</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="image_enabled"><span class="slider"></span></label>
-          </div>
-        </div>
-        <div class="field">
-          <div class="row">
-            <div>
-              <div class="label">单聊“正在输入”</div>
-              <div class="hint">仅单聊有效，会占用一次被动回复次数</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="typing_indicator"><span class="slider"></span></label>
-          </div>
-        </div>
-        <div class="grid2">
-          <div class="field">
-            <div class="label">上下文轮数</div>
-            <input type="number" id="context_rounds" min="0" max="50" step="1">
-            <div class="hint">保留最近多少轮对话</div>
-          </div>
-          <div class="field">
-            <div class="label">会话冷却（秒）</div>
-            <input type="number" id="cooldown_sec" min="0" max="3600" step="1">
-            <div class="hint">同一会话两次回复的最小间隔</div>
-          </div>
-          <div class="field">
-            <div class="label">单条回复字数上限</div>
-            <input type="number" id="max_reply_chars" min="200" max="5000" step="100">
-            <div class="hint">超长会自动分段（受被动回复次数限制）</div>
-          </div>
-        </div>
+      <nav class="mk-nav" id="nav" aria-label="主导航"></nav>
+      <div class="mk-side-foot">
+        <div class="mk-conn"><span class="dot" id="connDot"></span><span id="connText">正在连接…</span></div>
+        <div class="mk-ver" id="verText">v—</div>
       </div>
-    </div>
+    </aside>
 
-    <div class="card">
-      <h2>👥 群过滤</h2>
-      <div class="body">
-        <div class="field">
-          <div class="label">过滤模式</div>
-          <select id="group_mode">
-            <option value="all">全部群</option>
-            <option value="whitelist">仅名单内</option>
-            <option value="blacklist">排除名单</option>
-          </select>
+    <main class="mk-main">
+      <header class="mk-topbar">
+        <div>
+          <h1 id="pageTitle">概览</h1>
+          <div class="sub" id="pageDesc">运行状态与快捷操作</div>
         </div>
-        <div class="field">
-          <div class="label">群列表</div>
-          <input type="text" id="group_list" placeholder="group_openid1, group_openid2">
-          <div class="hint">官方群的标识是 <code>group_openid</code>（不是群号），多个用逗号分隔</div>
+        <div class="mk-top-actions">
+          <span class="mk-chip" id="chipModel">模型 —</span>
+          <span class="mk-chip" id="chipChats">会话 0</span>
+          <button type="button" class="mk-btn ghost sm" id="reloadBtn">重新读取</button>
+          <button type="button" class="mk-btn" id="saveBtn">保存配置</button>
         </div>
-      </div>
-    </div>
+      </header>
 
-    <div class="card">
-      <h2>🎭 人设 / 系统提示词</h2>
-      <div class="body">
-        <div class="field">
-          <div class="label">System Prompt</div>
-          <textarea id="system_prompt" placeholder="支持 {{BOT_NICK}} 占位符"></textarea>
-          <div class="hint">支持 <code>{{BOT_NICK}}</code>，会自动替换成机器人昵称</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>🧪 测试与维护</h2>
-      <div class="body">
-        <div class="field">
-          <div class="label">测试提问</div>
-          <textarea id="testPrompt" style="min-height:70px" placeholder="输入一句话测试模型连通性…">你好，请用一句话介绍你自己。</textarea>
-          <div class="actions">
-            <button class="btn ghost" id="testBtn">测试模型</button>
+      <div class="mk-content">
+        <!-- 概览 -->
+        <section class="mk-view" data-view="overview">
+          <div class="mk-stats">
+            <div class="mk-stat"><div class="k">运行状态</div><div class="v ok" id="statEnabled">—</div></div>
+            <div class="mk-stat"><div class="k">当前模型</div><div class="v small" id="statModel">—</div></div>
+            <div class="mk-stat"><div class="k">会话数</div><div class="v" id="statChats">0</div></div>
+            <div class="mk-stat"><div class="k">上下文消息</div><div class="v" id="statMessages">0</div></div>
           </div>
-          <pre class="result" id="testResult">尚未测试</pre>
-        </div>
-        <div class="field">
-          <div class="actions">
-            <button class="btn danger" id="resetBtn">清空所有会话上下文</button>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">接入信息</div><div class="mk-card__desc">当前官方机器人连接与模型配置</div></div>
+            </div>
+            <div class="mk-info">
+              <div class="mk-info-row"><span class="k">机器人</span><span class="v" id="infoBot">—</span></div>
+              <div class="mk-info-row"><span class="k">接口地址</span><span class="v" id="infoBase">—</span></div>
+              <div class="mk-info-row"><span class="k">API Key</span><span class="v" id="infoKey">—</span></div>
+              <div class="mk-info-row"><span class="k">插件版本</span><span class="v" id="infoVersion">—</span></div>
+              <div class="mk-info-row"><span class="k">运行时长</span><span class="v" id="infoUptime">—</span></div>
+              <div class="mk-info-row"><span class="k">触发方式</span><span class="v" id="infoTrigger">—</span></div>
+            </div>
           </div>
-          <div class="hint">只清空多轮记忆，不影响配置。</div>
-        </div>
-      </div>
-    </div>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">快捷操作</div><div class="mk-card__desc">不切换页面也能完成常用维护</div></div>
+            </div>
+            <div class="mk-actions">
+              <button type="button" class="mk-btn ghost" id="quickTestBtn">测试模型连通性</button>
+              <button type="button" class="mk-btn danger" id="resetBtn">清空所有会话上下文</button>
+            </div>
+          </div>
+        </section>
 
-    <div class="actions">
-      <button class="btn" id="saveBtn">保存配置</button>
-      <button class="btn ghost" id="reloadBtn">重新读取</button>
-    </div>
+        <!-- 模型接入 -->
+        <section class="mk-view" data-view="model" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">OpenAI 兼容接口</div><div class="mk-card__desc">DeepSeek / OpenAI / Moonshot / 通义 / 智谱 / 自建网关</div></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-row">
+                <div><div class="mk-label">启用智能对话</div><div class="mk-hint">关闭后不响应任何消息</div></div>
+                <label class="mk-switch"><input type="checkbox" id="enabled"><span class="slider"></span></label>
+              </div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">接口地址 <span class="tag">base_url</span></div>
+              <input type="text" id="base_url" placeholder="https://api.deepseek.com/v1" autocomplete="off">
+              <div class="mk-hint">写到 <code>/v1</code> 或 <code>/v4</code> 即可，插件会自动补 <code>/chat/completions</code></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">API Key</div>
+              <div class="mk-inline">
+                <input type="password" id="api_key" placeholder="sk-..." autocomplete="off">
+                <button type="button" class="mk-btn ghost sm" id="toggleKey">显示</button>
+              </div>
+              <div class="mk-hint">显示 <code>******</code> 表示已保存；留空并保存可清空</div>
+            </div>
+            <div class="mk-grid">
+              <div class="mk-field">
+                <div class="mk-label">模型名 <span class="tag">model</span></div>
+                <input type="text" id="model" placeholder="deepseek-chat" autocomplete="off">
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">请求超时（秒）</div>
+                <input type="number" id="timeout_sec" min="10" max="600" step="1">
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">Temperature</div>
+                <input type="number" id="temperature" min="0" max="2" step="0.1">
+                <div class="mk-hint">越高越发散，0 - 2</div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">最大回复 Token</div>
+                <input type="number" id="max_tokens" min="64" max="8192" step="64">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 对话策略 -->
+        <section class="mk-view" data-view="chat" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">触发与回复</div><div class="mk-card__desc">官方群聊 / 单聊的响应规则</div></div>
+            </div>
+            <div class="mk-grid">
+              <div class="mk-field">
+                <div class="mk-label">群聊触发方式</div>
+                <select id="trigger_mode">
+                  <option value="at">仅 @ 机器人</option>
+                  <option value="all">所有消息（需开启“接收所有消息”）</option>
+                </select>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">回复格式</div>
+                <div class="mk-row">
+                  <div>
+                    <div class="mk-label" style="margin:0">Markdown 回复</div>
+                    <div class="mk-hint">关闭时自动转成纯文本</div>
+                  </div>
+                  <label class="mk-switch"><input type="checkbox" id="markdown"><span class="slider"></span></label>
+                </div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">单聊</div>
+                <div class="mk-row">
+                  <div><div class="mk-label" style="margin:0">启用单聊</div><div class="mk-hint">响应 QQ 单聊消息</div></div>
+                  <label class="mk-switch"><input type="checkbox" id="c2c_enabled"><span class="slider"></span></label>
+                </div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">图片识别</div>
+                <div class="mk-row">
+                  <div><div class="mk-label" style="margin:0">识别图片</div><div class="mk-hint">需要模型支持视觉</div></div>
+                  <label class="mk-switch"><input type="checkbox" id="image_enabled"><span class="slider"></span></label>
+                </div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">正在输入</div>
+                <div class="mk-row">
+                  <div><div class="mk-label" style="margin:0">单聊“正在输入”</div><div class="mk-hint">会占用一次被动回复次数</div></div>
+                  <label class="mk-switch"><input type="checkbox" id="typing_indicator"><span class="slider"></span></label>
+                </div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">上下文轮数</div>
+                <input type="number" id="context_rounds" min="0" max="50" step="1">
+                <div class="mk-hint">0 表示不保留上下文</div>
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">会话冷却（秒）</div>
+                <input type="number" id="cooldown_sec" min="0" max="3600" step="1">
+              </div>
+              <div class="mk-field">
+                <div class="mk-label">单条回复字数上限</div>
+                <input type="number" id="max_reply_chars" min="200" max="5000" step="100">
+                <div class="mk-hint">超长自动分段，受被动回复次数限制</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 人设 -->
+        <section class="mk-view" data-view="persona" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">系统提示词</div><div class="mk-card__desc">决定机器人的身份、语气与回答边界</div></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">System Prompt</div>
+              <textarea id="system_prompt" placeholder="支持 {{BOT_NICK}} 占位符"></textarea>
+              <div class="mk-hint"><code>{{BOT_NICK}}</code> 会自动替换成机器人昵称；建议写清身份、语气、回答长度与禁止事项</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 群过滤 -->
+        <section class="mk-view" data-view="groups" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">群过滤</div><div class="mk-card__desc">官方群的标识是 group_openid，不是群号</div></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">过滤模式</div>
+              <select id="group_mode">
+                <option value="all">全部群</option>
+                <option value="whitelist">仅名单内</option>
+                <option value="blacklist">排除名单</option>
+              </select>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">群列表</div>
+              <input type="text" id="group_list" placeholder="group_openid1, group_openid2" autocomplete="off">
+              <div class="mk-hint">多个用逗号分隔；可在日志里看到当前事件的 <code>group_openid</code></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 测试 -->
+        <section class="mk-view" data-view="test" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">模型连通性测试</div><div class="mk-card__desc">直接调用当前接口，不写入会话上下文</div></div>
+            </div>
+            <div class="mk-field">
+              <div class="mk-label">测试提问</div>
+              <textarea id="testPrompt" style="min-height:82px">你好，请用一句话介绍你自己。</textarea>
+            </div>
+            <div class="mk-actions">
+              <button type="button" class="mk-btn" id="testBtn">开始测试</button>
+            </div>
+            <div class="mk-result" id="testResult">尚未测试</div>
+          </div>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">上下文维护</div><div class="mk-card__desc">只清空多轮记忆，不影响配置</div></div>
+            </div>
+            <div class="mk-actions">
+              <button type="button" class="mk-btn danger" id="resetBtnTest">清空所有会话上下文</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 日志 -->
+        <section class="mk-view" data-view="logs" hidden>
+          <div class="mk-card">
+            <div class="mk-card__head">
+              <div><div class="mk-card__title">运行日志</div><div class="mk-card__desc">最近 300 条插件日志，自动滚动到最新一条</div></div>
+            </div>
+            <div class="mk-log-toolbar">
+              <button type="button" class="mk-btn ghost sm" id="logRefresh">刷新</button>
+              <button type="button" class="mk-btn danger sm" id="logClear">清空</button>
+              <label><input type="checkbox" id="logAuto" checked> 自动刷新（3 秒）</label>
+            </div>
+            <div class="mk-log-list" id="logList"><div class="log-empty">加载中…</div></div>
+          </div>
+        </section>
+      </div>
+    </main>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="mk-loading" id="loader"><div><div class="mk-spinner"></div><p id="loaderText">正在连接插件…</p></div></div>
+<div class="mk-toast" id="toast"></div>
 
 <script>
 (function () {
   'use strict'
 
+  var $ = function (id) { return document.getElementById(id) }
+  var API_BASE = null
+  var state = { config: null, status: null, view: 'overview', logsTimer: null, dirty: false }
+
+  var NAV = [
+    { group: '控制台', id: 'overview', label: '概览', desc: '运行状态与快捷操作' },
+    { id: 'model', label: '模型接入', desc: 'OpenAI 兼容接口、密钥与采样参数' },
+    { id: 'chat', label: '对话策略', desc: '触发方式、上下文与回复限制' },
+    { id: 'persona', label: '人设', desc: '系统提示词与回答风格' },
+    { group: '管理', id: 'groups', label: '群过滤', desc: '群白名单 / 黑名单（group_openid）' },
+    { id: 'test', label: '测试', desc: '模型连通性与上下文维护' },
+    { id: 'logs', label: '日志', desc: '最近 300 条插件运行日志' }
+  ]
+
+  /* ================= API ================= */
   function apiBaseCandidates() {
     var pid = window.__KAKAKE_PLUGIN_ID__ || null
-    // 账号型插件：宿主会注入账号键（官方机器人 = AppID）
     var account = window.__KAKAKE_PLUGIN_ACCOUNT__ || ''
     if (!account) {
       try { account = (window.parent && window.parent.__KAKAKE_PLUGIN_ACCOUNT__) || '' } catch (e) {}
@@ -270,7 +552,6 @@
     if (!pid) throw new Error('无法识别插件 ID，请从控制台插件页打开后台')
     if (account === 'local') account = ''
 
-    // 不同宿主版本的账号路径不一样：/a/<账号>、/<账号>、无账号，逐个探测
     var bases = []
     if (account) {
       bases.push('/api/Plugin/ext/' + pid + '/a/' + account)
@@ -293,40 +574,104 @@
     throw new Error('无法连接插件接口，请确认插件已加载并重载。已尝试：' + bases.join(' , '))
   }
 
-  var API = null
-  var $ = function (id) { return document.getElementById(id) }
-
-  function toast(msg, ok) {
-    var el = $('toast')
-    el.textContent = msg
-    el.className = 'toast show ' + (ok ? 'ok' : 'err')
-    setTimeout(function () { el.className = 'toast' }, 2600)
-  }
-
   async function api(path, options) {
+    if (!API_BASE) throw new Error('尚未连接插件')
     var opts = Object.assign({ credentials: 'include', headers: { 'Content-Type': 'application/json' } }, options || {})
-    var resp = await fetch(API + path, opts)
+    var resp = await fetch(API_BASE + '/smartchat' + path, opts)
     var text = await resp.text()
     var data
-    try { data = JSON.parse(text) } catch (e) { throw new Error('HTTP ' + resp.status + ' ' + text.slice(0, 120)) }
+    try { data = JSON.parse(text) } catch (e) { throw new Error('HTTP ' + resp.status + ' ' + text.slice(0, 140)) }
     if (!resp.ok || data.code !== 0) throw new Error(data.message || ('HTTP ' + resp.status))
     return data.data
   }
 
-  function setStatus(st) {
-    var dot = $('statusDot')
-    dot.className = 'dot' + (st.enabled ? ' on' : '')
-    $('statusText').textContent = st.enabled ? '插件已启用' : '插件已停用'
-    var extra = []
-    if (st.model) extra.push('模型：' + st.model)
-    if (st.bot && st.bot.name) extra.push('机器人：' + st.bot.name)
-    if (!st.api_key_set) extra.push('未配置 API Key')
-    extra.push('会话：' + st.chats + ' / 消息：' + st.messages)
-    $('statusExtra').textContent = extra.join(' · ')
-    $('subinfo').textContent = st.base_url || '未配置接口地址'
+  /* ================= 基础 UI ================= */
+  function toast(msg, ok) {
+    var el = $('toast')
+    el.textContent = msg
+    el.className = 'mk-toast show ' + (ok ? 'ok' : 'err')
+    clearTimeout(toast._t)
+    toast._t = setTimeout(function () { el.className = 'mk-toast' }, 2800)
   }
 
-  function fill(cfg) {
+  function markDirty() {
+    state.dirty = true
+    $('saveBtn').textContent = '保存配置 *'
+  }
+
+  function formatUptime(sec) {
+    var n = Math.max(0, Number(sec) || 0)
+    var d = Math.floor(n / 86400)
+    var h = Math.floor((n % 86400) / 3600)
+    var m = Math.floor((n % 3600) / 60)
+    if (d) return d + ' 天 ' + h + ' 小时'
+    if (h) return h + ' 小时 ' + m + ' 分'
+    if (m) return m + ' 分 ' + (n % 60) + ' 秒'
+    return n + ' 秒'
+  }
+
+  function timeOf(ts) {
+    var d = new Date(Number(ts) || Date.now())
+    var p = function (v) { return v < 10 ? '0' + v : String(v) }
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+  }
+
+  /* ================= 导航 ================= */
+  function renderNav() {
+    var nav = $('nav')
+    nav.innerHTML = ''
+    var lastGroup = ''
+    NAV.forEach(function (item) {
+      if (item.group && item.group !== lastGroup) {
+        lastGroup = item.group
+        var g = document.createElement('div')
+        g.className = 'mk-nav__group'
+        g.textContent = item.group
+        nav.appendChild(g)
+      }
+      var btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'mk-nav__item'
+      btn.dataset.view = item.id
+      var dot = document.createElement('span')
+      dot.className = 'mk-nav__dot'
+      var lab = document.createElement('span')
+      lab.className = 'mk-nav__label'
+      lab.textContent = item.label
+      btn.appendChild(dot)
+      btn.appendChild(lab)
+      btn.addEventListener('click', function () { switchView(item.id) })
+      nav.appendChild(btn)
+    })
+  }
+
+  function switchView(id) {
+    state.view = id
+    var item = NAV.filter(function (n) { return n.id === id })[0] || NAV[0]
+    $('pageTitle').textContent = item.label
+    $('pageDesc').textContent = item.desc
+
+    var buttons = document.querySelectorAll('.mk-nav__item')
+    for (var i = 0; i < buttons.length; i++) {
+      var active = buttons[i].dataset.view === id
+      buttons[i].classList.toggle('is-active', active)
+    }
+    var views = document.querySelectorAll('.mk-view')
+    for (var j = 0; j < views.length; j++) {
+      views[j].hidden = views[j].dataset.view !== id
+    }
+
+    if (id === 'logs') {
+      loadLogs()
+      startLogTimer()
+    } else {
+      stopLogTimer()
+    }
+  }
+
+  /* ================= 表单 ================= */
+  function fillConfig(cfg) {
+    state.config = cfg
     $('enabled').checked = cfg.enabled !== false
     $('base_url').value = cfg.base_url || ''
     $('api_key').value = cfg.api_key || ''
@@ -345,9 +690,11 @@
     $('image_enabled').checked = cfg.image_enabled !== false
     $('markdown').checked = cfg.markdown === true
     $('typing_indicator').checked = cfg.typing_indicator === true
+    state.dirty = false
+    $('saveBtn').textContent = '保存配置'
   }
 
-  function collect() {
+  function collectConfig() {
     return {
       enabled: $('enabled').checked,
       base_url: $('base_url').value.trim(),
@@ -370,68 +717,221 @@
     }
   }
 
-  async function load() {
-    API = (await resolveApiBase()) + '/smartchat'
-    var cfg = await api('/config')
-    fill(cfg)
-    var st = await api('/status')
-    setStatus(st)
-    $('loader').style.display = 'none'
-    $('app').style.display = 'block'
+  /* ================= 状态 ================= */
+  function renderStatus(st) {
+    state.status = st
+    $('chipModel').textContent = '模型 ' + (st.model || '未配置')
+    $('chipChats').textContent = '会话 ' + (st.chats || 0)
+    $('statEnabled').textContent = st.enabled ? '已启用' : '已停用'
+    $('statEnabled').className = 'v ' + (st.enabled ? 'ok' : 'off')
+    $('statModel').textContent = st.model || '未配置'
+    $('statChats').textContent = st.chats || 0
+    $('statMessages').textContent = st.messages || 0
+
+    $('infoBot').textContent = st.bot && (st.bot.name || st.bot.id)
+      ? (st.bot.name || '') + (st.bot.id ? ' (' + st.bot.id + ')' : '')
+      : '—'
+    $('infoBase').textContent = st.base_url || '—'
+    $('infoKey').textContent = st.api_key_set ? '已配置' : '未配置'
+    $('infoVersion').textContent = st.version || '—'
+    $('infoUptime').textContent = formatUptime(st.uptime_sec)
+    $('infoTrigger').textContent = st.trigger_mode === 'all' ? '所有消息' : '仅 @ 机器人'
+
+    $('verText').textContent = 'v' + (st.version || '—')
+    var dot = $('connDot')
+    dot.className = 'dot ' + (st.enabled ? 'on' : 'off')
+    $('connText').textContent = st.enabled ? '插件已启用' : '插件已停用'
   }
 
-  $('saveBtn').addEventListener('click', async function () {
-    var btn = this
+  async function refreshStatus() {
+    var st = await api('/status')
+    renderStatus(st)
+  }
+
+  async function refreshAll() {
+    var results = await Promise.all([api('/config'), api('/status')])
+    fillConfig(results[0])
+    renderStatus(results[1])
+  }
+
+  /* ================= 操作 ================= */
+  async function saveConfig() {
+    var btn = $('saveBtn')
     btn.disabled = true
+    btn.textContent = '保存中…'
     try {
-      var cfg = await api('/config', { method: 'POST', body: JSON.stringify(collect()) })
-      fill(cfg)
-      setStatus(await api('/status'))
-      toast('已保存', true)
+      var cfg = await api('/config', { method: 'POST', body: JSON.stringify(collectConfig()) })
+      fillConfig(cfg)
+      await refreshStatus()
+      toast('配置已保存', true)
     } catch (e) {
       toast(e.message || String(e), false)
+      btn.textContent = '保存配置'
     } finally {
       btn.disabled = false
     }
-  })
+  }
 
-  $('reloadBtn').addEventListener('click', async function () {
-    try { await load(); toast('已重新读取', true) } catch (e) { toast(e.message || String(e), false) }
-  })
-
-  $('testBtn').addEventListener('click', async function () {
-    var btn = this
-    var prompt = $('testPrompt').value.trim() || '你好'
+  async function runTest() {
+    var btn = $('testBtn')
+    var box = $('testResult')
     btn.disabled = true
-    $('testResult').textContent = '请求中…'
+    box.textContent = '请求中…'
     try {
-      var data = await api('/test', { method: 'POST', body: JSON.stringify({ prompt: prompt }) })
-      $('testResult').textContent = data.reply || '(空)'
+      var data = await api('/test', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: $('testPrompt').value.trim() || '你好' })
+      })
+      box.textContent = data.reply || '(空)'
     } catch (e) {
-      $('testResult').textContent = '失败：' + (e.message || String(e))
+      box.textContent = '失败：' + (e.message || String(e))
     } finally {
       btn.disabled = false
     }
-  })
+  }
 
-  $('resetBtn').addEventListener('click', async function () {
+  async function resetContexts() {
     if (!confirm('确定清空所有会话的多轮上下文吗？')) return
     try {
       await api('/reset', { method: 'POST', body: '{}' })
-      setStatus(await api('/status'))
+      await refreshStatus()
       toast('上下文已清空', true)
     } catch (e) {
       toast(e.message || String(e), false)
     }
-  })
+  }
 
-  load().catch(function (e) {
-    $('loader').innerHTML = ''
-    var p = document.createElement('div')
-    p.style.color = '#f87171'
-    p.textContent = '加载失败：' + (e.message || String(e))
-    $('loader').appendChild(p)
-  })
+  /* ================= 日志 ================= */
+  function startLogTimer() {
+    stopLogTimer()
+    if ($('logAuto').checked) {
+      state.logsTimer = setInterval(loadLogs, 3000)
+    }
+  }
+  function stopLogTimer() {
+    if (state.logsTimer) {
+      clearInterval(state.logsTimer)
+      state.logsTimer = null
+    }
+  }
+  async function loadLogs() {
+    try {
+      var data = await api('/logs?limit=300')
+      renderLogs(data.lines || [])
+    } catch (e) {
+      $('logList').textContent = '日志加载失败：' + (e.message || String(e))
+    }
+  }
+  function renderLogs(lines) {
+    var box = $('logList')
+    var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    box.innerHTML = ''
+    if (!lines.length) {
+      var empty = document.createElement('div')
+      empty.className = 'log-empty'
+      empty.textContent = '暂无日志'
+      box.appendChild(empty)
+      return
+    }
+    var frag = document.createDocumentFragment()
+    lines.forEach(function (l) {
+      var row = document.createElement('div')
+      row.className = 'log-line'
+      var t = document.createElement('span')
+      t.className = 'log-time'
+      t.textContent = timeOf(l.time)
+      var lv = document.createElement('span')
+      var level = String(l.level || 'info').toLowerCase()
+      if (['error', 'warn', 'info', 'debug'].indexOf(level) < 0) level = 'info'
+      lv.className = 'log-level ' + level
+      lv.textContent = level.toUpperCase()
+      var tx = document.createElement('span')
+      tx.textContent = String(l.text || '').replace(/^\[智能对话·官方\]\s*/, '')
+      row.appendChild(t)
+      row.appendChild(lv)
+      row.appendChild(tx)
+      frag.appendChild(row)
+    })
+    box.appendChild(frag)
+    if (atBottom) box.scrollTop = box.scrollHeight
+  }
+  async function clearLogs() {
+    try {
+      await api('/logs/clear', { method: 'POST', body: '{}' })
+      await loadLogs()
+      toast('日志已清空', true)
+    } catch (e) {
+      toast(e.message || String(e), false)
+    }
+  }
+
+  /* ================= 启动 ================= */
+  function showBootError(err) {
+    $('loaderText').textContent = '加载失败：' + (err && err.message ? err.message : String(err)) + '（也可以先用控制台插件配置弹窗）'
+    $('loaderText').style.color = '#fecaca'
+    var spinner = document.querySelector('.mk-spinner')
+    if (spinner) spinner.style.display = 'none'
+  }
+
+  async function boot() {
+    try {
+      API_BASE = await resolveApiBase()
+      await refreshAll()
+      $('loader').style.display = 'none'
+    } catch (e) {
+      showBootError(e)
+    }
+  }
+
+  function bindEvents() {
+    $('saveBtn').addEventListener('click', saveConfig)
+    $('reloadBtn').addEventListener('click', async function () {
+      try { await refreshAll(); toast('已重新读取', true) } catch (e) { toast(e.message || String(e), false) }
+    })
+    $('testBtn').addEventListener('click', runTest)
+    $('resetBtn').addEventListener('click', resetContexts)
+    $('resetBtnTest').addEventListener('click', resetContexts)
+    $('quickTestBtn').addEventListener('click', function () {
+      switchView('test')
+      setTimeout(runTest, 80)
+    })
+    $('logRefresh').addEventListener('click', loadLogs)
+    $('logClear').addEventListener('click', clearLogs)
+    $('logAuto').addEventListener('change', function () {
+      if (state.view === 'logs') startLogTimer()
+    })
+    $('toggleKey').addEventListener('click', function () {
+      var input = $('api_key')
+      if (input.type === 'password') {
+        input.type = 'text'
+        this.textContent = '隐藏'
+      } else {
+        input.type = 'password'
+        this.textContent = '显示'
+      }
+    })
+    var cfgIds = [
+      'enabled', 'base_url', 'api_key', 'model', 'temperature', 'max_tokens', 'timeout_sec',
+      'trigger_mode', 'markdown', 'c2c_enabled', 'image_enabled', 'typing_indicator',
+      'context_rounds', 'cooldown_sec', 'max_reply_chars', 'system_prompt', 'group_mode', 'group_list'
+    ]
+    cfgIds.forEach(function (id) {
+      var el = $(id)
+      if (!el) return
+      el.addEventListener('input', markDirty)
+      el.addEventListener('change', markDirty)
+    })
+    window.addEventListener('beforeunload', function (e) {
+      if (!state.dirty) return
+      e.preventDefault()
+      e.returnValue = ''
+    })
+  }
+
+  renderNav()
+  bindEvents()
+  switchView('overview')
+  boot()
 })()
 </script>
 </body>

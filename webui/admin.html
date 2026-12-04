@@ -253,9 +253,9 @@
 (function () {
   'use strict'
 
-  function resolveApiBase() {
+  function apiBaseCandidates() {
     var pid = window.__KAKAKE_PLUGIN_ID__ || null
-    // 账号型插件：宿主会注入账号键（官方机器人 = AppID），接口路径必须带上它
+    // 账号型插件：宿主会注入账号键（官方机器人 = AppID）
     var account = window.__KAKAKE_PLUGIN_ACCOUNT__ || ''
     if (!account) {
       try { account = (window.parent && window.parent.__KAKAKE_PLUGIN_ACCOUNT__) || '' } catch (e) {}
@@ -264,14 +264,36 @@
     var i = segs.indexOf('plugin')
     if (i >= 0) {
       if (!pid) pid = segs[i + 1] || ''
-      if (!account && segs[i + 2] && segs[i + 2] !== 'page') account = segs[i + 2]
+      if (!account && segs[i + 2] === 'a' && segs[i + 3]) account = segs[i + 3]
+      else if (!account && segs[i + 2] && segs[i + 2] !== 'page') account = segs[i + 2]
     }
     if (!pid) throw new Error('无法识别插件 ID，请从控制台插件页打开后台')
     if (account === 'local') account = ''
-    return '/api/Plugin/ext/' + pid + (account ? '/' + account : '')
+
+    // 不同宿主版本的账号路径不一样：/a/<账号>、/<账号>、无账号，逐个探测
+    var bases = []
+    if (account) {
+      bases.push('/api/Plugin/ext/' + pid + '/a/' + account)
+      bases.push('/api/Plugin/ext/' + pid + '/' + account)
+    }
+    bases.push('/api/Plugin/ext/' + pid)
+    return bases
   }
 
-  var API = resolveApiBase() + '/smartchat'
+  async function resolveApiBase() {
+    var bases = apiBaseCandidates()
+    for (var i = 0; i < bases.length; i++) {
+      try {
+        var r = await fetch(bases[i] + '/smartchat/config', { credentials: 'include' })
+        if (!r.ok) continue
+        var j = await r.json()
+        if (j && j.code === 0) return bases[i]
+      } catch (e) {}
+    }
+    throw new Error('无法连接插件接口，请确认插件已加载并重载。已尝试：' + bases.join(' , '))
+  }
+
+  var API = null
   var $ = function (id) { return document.getElementById(id) }
 
   function toast(msg, ok) {
@@ -349,6 +371,7 @@
   }
 
   async function load() {
+    API = (await resolveApiBase()) + '/smartchat'
     var cfg = await api('/config')
     fill(cfg)
     var st = await api('/status')
